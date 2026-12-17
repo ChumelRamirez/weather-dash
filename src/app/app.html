@@ -1,0 +1,84 @@
+<main>
+  <header>
+    <h1>Weather</h1>
+    <button class="unit" (click)="store.toggleUnit()" [attr.aria-label]="'Switch to ' + (store.unit() === 'celsius' ? 'Fahrenheit' : 'Celsius')">
+      {{ store.unit() === 'celsius' ? '°C' : '°F' }}
+    </button>
+  </header>
+
+  <app-city-search (selected)="store.select($event)" />
+
+  @if (store.favorites().length > 0) {
+    <nav class="favorites" aria-label="Favorite cities">
+      @for (f of store.favorites(); track f.id) {
+        <span class="chip" [class.active]="f.id === store.city().id">
+          <button class="link" (click)="store.select(f)">{{ f.name }}</button>
+          <button class="link remove" (click)="store.removeFavorite(f.id)" [attr.aria-label]="'Remove ' + f.name">×</button>
+        </span>
+      }
+    </nav>
+  }
+
+  @if (store.forecast.error()) {
+    <section class="card error">
+      Could not load the forecast. <button class="link" (click)="store.forecast.reload()">Try again</button>
+    </section>
+  } @else if (fc(); as f) {
+    <section class="card current" [class.night]="!f.current.isDay">
+      <div class="place">
+        <h2>{{ cityLabel(store.city()) }}</h2>
+        <button class="link star" (click)="store.toggleFavorite()" [attr.aria-pressed]="store.isFavorite()">
+          {{ store.isFavorite() ? '★ Saved' : '☆ Save' }}
+        </button>
+      </div>
+      <div class="now">
+        <span class="icon">{{ describe(f.current.code, f.current.isDay).icon }}</span>
+        <span class="temp">{{ f.current.temperature | number: '1.0-0' }}°</span>
+        <div>
+          <div class="condition">{{ describe(f.current.code).label }}</div>
+          <div class="muted">Feels like {{ f.current.feelsLike | number: '1.0-0' }}°</div>
+        </div>
+      </div>
+      <dl class="facts">
+        <div><dt>Humidity</dt><dd>{{ f.current.humidity }}%</dd></div>
+        <div><dt>Wind</dt><dd>{{ f.current.windSpeed | number: '1.0-0' }} {{ f.units.wind }}</dd></div>
+        <div><dt>Sunrise</dt><dd>{{ f.daily[0].sunrise | date: 'shortTime' }}</dd></div>
+        <div><dt>Sunset</dt><dd>{{ f.daily[0].sunset | date: 'shortTime' }}</dd></div>
+      </dl>
+      @if (store.forecast.isLoading()) {
+        <div class="updating" aria-live="polite">Updating…</div>
+      }
+    </section>
+
+    <section class="card">
+      <h3>Next 24 hours</h3>
+      <app-hourly-chart [hours]="f.hourly" />
+    </section>
+
+    <section class="card">
+      <h3>7-day forecast</h3>
+      <ul class="days">
+        @for (d of f.daily; track d.date; let first = $first) {
+          <li>
+            <span class="day">{{ first ? 'Today' : (d.date + 'T12:00' | date: 'EEE') }}</span>
+            <span class="icon" [title]="describe(d.code).label">{{ describe(d.code).icon }}</span>
+            <span class="rain">{{ d.precipitationChance >= 20 ? '💧' + d.precipitationChance + '%' : '' }}</span>
+            <span class="min">{{ d.min | number: '1.0-0' }}°</span>
+            <span class="range">
+              <span
+                class="bar"
+                [style.left.%]="((d.min - weekRange().min) / weekRange().span) * 100"
+                [style.width.%]="((d.max - d.min) / weekRange().span) * 100"
+              ></span>
+            </span>
+            <span class="max">{{ d.max | number: '1.0-0' }}°</span>
+          </li>
+        }
+      </ul>
+    </section>
+  } @else {
+    <section class="card skeleton" aria-busy="true">Loading forecast…</section>
+  }
+
+  <footer>Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></footer>
+</main>
